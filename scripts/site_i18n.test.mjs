@@ -241,6 +241,49 @@ test("i18n.js keeps one locale table per line and no trailing spaces", () => {
   });
 });
 
+test("no locale table defines the same key twice", () => {
+  let inMessages = false;
+  let locale = null;
+  const seenLocales = [];
+  let seenKeys = null;
+  const duplicates = [];
+
+  i18nSource.split("\n").forEach((line, index) => {
+    if (!inMessages) {
+      if (/^\s*const messages = \{$/.test(line)) inMessages = true;
+      return;
+    }
+    if (/^  \};$/.test(line)) {
+      inMessages = false;
+      locale = null;
+      return;
+    }
+    const localeStart = line.match(/^    (?:"([^"]+)"|([a-z]{2}(?:-[A-Za-z]+)?)): \{$/);
+    if (localeStart) {
+      locale = localeStart[1] ?? localeStart[2];
+      seenLocales.push(locale);
+      seenKeys = new Map();
+      return;
+    }
+    if (/^    \},?$/.test(line)) {
+      locale = null;
+      return;
+    }
+    if (!locale) return;
+    const keyMatch = line.match(/^      (?:"([^"]+)"|'([^']+)'|([A-Za-z0-9_$-]+)):/);
+    if (!keyMatch) return;
+    const key = keyMatch[1] ?? keyMatch[2] ?? keyMatch[3];
+    if (seenKeys.has(key)) {
+      duplicates.push(`${locale} defines "${key}" twice (lines ${seenKeys.get(key)} and ${index + 1})`);
+    } else {
+      seenKeys.set(key, index + 1);
+    }
+  });
+
+  assert.deepEqual(seenLocales.sort(), Object.keys(loadI18n("en").messages).sort(), "checked every locale table");
+  assert.deepEqual(duplicates, []);
+});
+
 test("every localized guide folder has a README.md", () => {
   for (const [locale, folder] of Object.entries(loadI18n("en").guideFolders)) {
     assert.ok(Object.hasOwn(loadI18n("en").messages, locale), `${locale} is not a site locale`);
