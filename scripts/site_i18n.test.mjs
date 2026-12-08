@@ -247,6 +247,7 @@ test("no locale table defines the same key twice", () => {
   const seenLocales = [];
   let seenKeys = null;
   const duplicates = [];
+  const keysByLocale = {};
 
   i18nSource.split("\n").forEach((line, index) => {
     if (!inMessages) {
@@ -263,6 +264,7 @@ test("no locale table defines the same key twice", () => {
       locale = localeStart[1] ?? localeStart[2];
       seenLocales.push(locale);
       seenKeys = new Map();
+      keysByLocale[locale] = seenKeys;
       return;
     }
     if (/^    \},?$/.test(line)) {
@@ -280,8 +282,13 @@ test("no locale table defines the same key twice", () => {
     }
   });
 
-  assert.deepEqual(seenLocales.sort(), Object.keys(loadI18n("en").messages).sort(), "checked every locale table");
+  const { messages } = loadI18n("en");
+  assert.deepEqual(seenLocales.sort(), Object.keys(messages).sort(), "checked every locale table");
   assert.deepEqual(duplicates, []);
+  // If the line scan misses keys (new indent, multi-line value), it would pass without checking them.
+  for (const [locale, keys] of Object.entries(keysByLocale)) {
+    assert.equal(keys.size, Object.keys(messages[locale]).length, `${locale}: line scan saw every key`);
+  }
 });
 
 test("every localized guide folder has a README.md", () => {
